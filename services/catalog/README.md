@@ -8,7 +8,8 @@
 |---|---|---|
 | GET | `/api/templates` | каталог: `[{id, category, lang, popularity, preview, price, currency}]` |
 | GET | `/api/templates/:id` | поля шаблона (`tokens`), пример данных (`sample`), музыка, превью, цена |
-| POST | `/api/templates/:id/render` | `{fields}` → данные страницы приглашения; `{sample:true}` — с примером; `{raw:true}` — как есть |
+| POST | `/api/templates/:id/render` | `{fields}` → данные страницы приглашения; `{sample:true}` — с примером; `{raw:true}` — как есть; `{animations:'url'}` — тяжёлые анимации lottie ссылками `/media/anim/…` |
+| GET | `/media/anim/<id>-<хеш>.json` | анимация lottie из шаблона (кеш на год) |
 | GET | `/api/music` | музыка шаблонов `[{url, title}]` |
 | GET | `/fonts.css`, `/fonts/*`, `/media/*`, `/previews/*` | файлы |
 | POST | `/_internal/reload` | перечитать `content/` (шлюз снаружи не пускает) |

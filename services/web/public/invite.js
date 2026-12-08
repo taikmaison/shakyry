@@ -343,15 +343,24 @@
     }
     return node;
   };
+  // анимация отдельным файлом: несколько компонентов с одной анимацией скачивают её один раз,
+  // но разбирают каждый себе — lottie меняет переданный объект
+  const animFiles = new Map();
+  const animFile = url => {
+    if (!animFiles.has(url)) animFiles.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }));
+    return animFiles.get(url);
+  };
   R.lottie = (c) => {
     const d = c.data || {}, st = c.style || {};
     const box = el('div');
     applyStyle(box, st, k => !BOX_KEYS.has(k));
-    if (window.lottie && d.animationData) {
-      const anim = window.lottie.loadAnimation({ container: box, renderer: 'svg', loop: d.loop !== false, autoplay: !SHOT && d.autoplay !== false, animationData: d.animationData });
+    const play = animationData => {
+      const anim = window.lottie.loadAnimation({ container: box, renderer: 'svg', loop: d.loop !== false, autoplay: !SHOT && d.autoplay !== false, animationData });
       if (d.speed) anim.setSpeed(Number(d.speed));
       if (SHOT) anim.goToAndStop(Math.floor((anim.totalFrames || 1) / 2), true);
-    }
+    };
+    if (window.lottie && d.animationData) play(d.animationData);
+    else if (window.lottie && d.animationUrl) animFile(d.animationUrl).then(t => play(JSON.parse(t))).catch(() => {});   // не загрузилась — приглашение без украшения
     return box;
   };
 

@@ -80,7 +80,8 @@ async function lookup(base, pathname, opts) {
     }
   }
 }
-const renderTemplate = (id, body) => lookup(CATALOG_API, `/api/templates/${id}/render`, { method: 'POST', body, timeout: 15000 });
+// тяжёлые анимации — отдельными файлами; для снимков (shot) вшиты: кадр должен быть готов сразу
+const renderTemplate = (id, body, { shot = false } = {}) => lookup(CATALOG_API, `/api/templates/${id}/render`, { method: 'POST', body: shot ? body : { ...body, animations: 'url' }, timeout: 15000 });
 
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -166,10 +167,10 @@ createService('web', [
     const id = encodeURIComponent(params.id);
     const live = url.searchParams.has('draft') ? null : await lookup(INVITATIONS_API, `/api/invitations/${id}`);
     if (live) {
-      const page = await renderTemplate(live.template_id, { fields: live.fields });
-      if (!page) return send(res, 410, 'text/plain; charset=utf-8', 'Шаблон этого приглашения больше недоступен');
       // ?shot — снимок для превью ссылки (сервис shots): без конверта и анимаций
       const shot = url.searchParams.has('shot');
+      const page = await renderTemplate(live.template_id, { fields: live.fields }, { shot });
+      if (!page) return send(res, 410, 'text/plain; charset=utf-8', 'Шаблон этого приглашения больше недоступен');
       const data = { mode: shot ? 'shot' : 'invite', id: live.id, ...page, api: { rsvp: `/api/i/${live.id}/rsvp`, wishes: `/api/i/${live.id}/wishes`, album: `/i/${live.id}/album` } };
       return invitePage(res, data, seo.inviteHead({ config, data, url: abs(`/i/${live.id}`), image: shot ? ogImage(live.template_id) : inviteImage(live) }));
     }
@@ -213,7 +214,7 @@ createService('web', [
     const raw = url.searchParams.has('raw'), shot = url.searchParams.has('shot'), embed = url.searchParams.has('embed');
     const [info, page] = await Promise.all([
       lookup(CATALOG_API, `/api/templates/${encodeURIComponent(params.id)}`),
-      renderTemplate(encodeURIComponent(params.id), raw ? { raw: true } : { sample: true }),
+      renderTemplate(encodeURIComponent(params.id), raw ? { raw: true } : { sample: true }, { shot }),
     ]);
     if (!info || !page) return html(res, notFoundPage(), 404);
     if (params.id !== String(info.id) || url.pathname.endsWith('/')) return send(res, 301, 'text/plain; charset=utf-8', '', { Location: `/t/${info.id}${url.search}` });

@@ -2,6 +2,7 @@
 // Ни о каких других сервисах не знает. Данные — папка content/ (только чтение).
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { env, json, send, notFound, readJson, sendFile, inside, HttpError, createService, TYPES } = require('../lib/http');
 const T = require('./templates');
 
@@ -46,6 +47,7 @@ function load() {
     .sort((a, b) => (Number((b.match(/-(\d+)/) || [])[1]) || 1) - (Number((a.match(/-(\d+)/) || [])[1]) || 1)) : [];
   extraMusic = parts.flatMap(f => { try { return JSON.parse(fs.readFileSync(path.join(CONTENT, f), 'utf8')).tracks || []; } catch { return []; } });
   cache.clear();
+  lights.clear();
   music = null;
   console.log(`[catalog] шаблонов: ${catalog.length}`);
 }
@@ -99,6 +101,28 @@ function resizeBlock(tpl, f) {
   b.style.height = h + 'px';
 }
 const need = id => { const t = template(id); if (!t) throw new HttpError(404, 'Шаблон не найден'); return t; };
+// Тяжёлые анимации (lottie) — отдельными файлами: вшитые в страницу, они раздували её до 2,6 МБ, причём одна и та же
+// анимация повторялась по 2–4 раза. light() — копия шаблона, где вместо data.animationData стоит
+// data.animationUrl = /media/anim/<id>-<хеш>.json: одинаковые качаются один раз и остаются в кеше браузера.
+const ANIM_MIN = 10000;   // мельче — выгоднее оставить в странице
+const lights = new Map();
+function light(tpl) {
+  if (!lights.has(tpl.id)) {
+    const anims = new Map();
+    const blocks = (tpl.blocks || []).map(b => ({ ...b, components: (b.components || []).map(c => {
+      const a = c.type === 'lottie' && c.data && c.data.animationData;
+      if (!a || typeof a !== 'object') return c;
+      const body = JSON.stringify(a);
+      if (body.length < ANIM_MIN) return c;
+      const hash = crypto.createHash('sha1').update(body).digest('hex').slice(0, 16);
+      anims.set(hash, body);
+      const { animationData, ...data } = c.data;
+      return { ...c, data: { ...data, animationUrl: `/media/anim/${tpl.id}-${hash}.json` } };
+    }) }));
+    lights.set(tpl.id, { tpl: { ...tpl, blocks }, anims });
+  }
+  return lights.get(tpl.id);
+}
 const preview = id => [CONTENT, OWN].some(d => fs.existsSync(path.join(d, 'previews', `${id}.webp`))) ? `/previews/${id}.webp` : null;
 
 // названия треков из тегов mp3 (если есть)
@@ -170,11 +194,12 @@ createService('catalog', [
     json(res, 200, { id: tpl.id, category: tpl.category, lang: tpl.lang, tokens: T.tokensOf(tpl), sample: T.sampleFields(tpl), default_text: T.defaultText(tpl), music: T.templateMusic(tpl), preview: preview(tpl.id), price: price(tpl.id), currency: CURRENCY });
   }],
 
-  // собрать приглашение: { fields } → данные для страницы; { sample: true } — с примером; { raw: true } — как есть
+  // собрать приглашение: { fields } → данные для страницы; { sample: true } — с примером; { raw: true } — как есть;
+  // { animations: 'url' } — тяжёлые анимации ссылками (data.animationUrl), иначе вшиты (data.animationData)
   ['POST', '/api/templates/:id/render', async (req, res, { params }) => {
     const tpl = need(params.id);
     const b = await readJson(req);
-    json(res, 200, T.render(tpl, b.sample ? T.sampleFields(tpl) : b.fields || {}, { raw: !!b.raw }));
+    json(res, 200, T.render(b.animations === 'url' ? light(tpl).tpl : tpl, b.sample ? T.sampleFields(tpl) : b.fields || {}, { raw: !!b.raw }));
   }],
 
   ['GET', '/api/music', (req, res) => json(res, 200, musicLibrary())],
@@ -189,6 +214,13 @@ createService('catalog', [
     const headers = { 'Cache-Control': 'public, max-age=86400', ETag: etag };
     if (req.headers['if-none-match'] === etag) { res.writeHead(304, headers); return res.end(); }
     send(res, 200, TYPES['.css'], body, headers);
+  }],
+  // хеш содержимого в адресе — кешируется на год; шаблон изменился — старый адрес 404, страница уже даёт новый
+  ['GET', '/media/anim/:file', (req, res, { params }) => {
+    const m = /^(\d+)-([0-9a-f]{16})\.json$/.exec(params.file);
+    const body = m && light(need(m[1])).anims.get(m[2]);
+    if (!body) return notFound(res);
+    send(res, 200, TYPES['.json'], body, { 'Cache-Control': 'public, max-age=31536000, immutable' });
   }],
   ['GET', '/media/*', media],
   ['GET', '/fonts/*', (req, res, { params }) => params.rest.startsWith('own/')

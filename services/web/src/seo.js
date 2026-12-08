@@ -748,7 +748,8 @@ const inviteWord = (cat, lang) => (lang === 'kz' && !cat.sober ? `${cat.kz.invit
 // Отвечают на вопросы «как сделать шақыру сайт», «текст приглашения» — такие страницы поисковики и ИИ-обзоры
 // берут в источники. Секция: { h, p: [...] } | { h, ol: [...] } | { h, ul: [...] } | { h, samples: [[подпись, текст], ...] }.
 // В текстах: {brand} — «Shakyry.kz (Шақыру)», {n} — число шаблонов, {price} — цена публикации.
-const GUIDE_DATE = '2026-11-18';
+const GUIDE_DATE = '2026-11-18';   // у статей, вышедших позже, — своё поле date
+const guideDate = g => g.date || GUIDE_DATE;
 const GUIDES = [
   {
     key: 'howto',
@@ -1298,10 +1299,10 @@ function sitemap({ config, catalog } = {}) {
   for (const lang of ['kz', 'ru']) add(abs(config, aboutPath(lang)), aboutAlt);
   // статьи-гайды
   const gAlt = alt([{ lang: LANG.kz.code, href: abs(config, guideIndexPath('kz')) }, { lang: LANG.ru.code, href: abs(config, guideIndexPath('ru')) }, { lang: 'x-default', href: abs(config, guideIndexPath(defLang(config))) }]);
-  for (const lang of ['kz', 'ru']) add(abs(config, guideIndexPath(lang)), `<lastmod>${GUIDE_DATE}</lastmod>${gAlt}`);
+  for (const lang of ['kz', 'ru']) add(abs(config, guideIndexPath(lang)), `<lastmod>${GUIDES.map(guideDate).sort().at(-1)}</lastmod>${gAlt}`);
   for (const g of GUIDES) {
     const a = alt(guideAlternates(config, g));
-    for (const lang of ['kz', 'ru']) add(abs(config, guidePath(lang, g)), `<lastmod>${GUIDE_DATE}</lastmod>${a}`);
+    for (const lang of ['kz', 'ru']) add(abs(config, guidePath(lang, g)), `<lastmod>${guideDate(g)}</lastmod>${a}`);
   }
   // примеры шаблонов с картинкой
   for (const t of list.slice().sort((a, b) => a.id - b.id))
@@ -1584,7 +1585,7 @@ function guidePage(config, lang, list, g) {
       breadcrumbLd(crumbs.map(([n, h]) => [n, abs(config, h)])),
       {
         '@type': 'Article', '@id': canonical + '#article', headline: G.h1, description: G.desc, inLanguage: LANG[lang].code,
-        datePublished: GUIDE_DATE, dateModified: GUIDE_DATE, mainEntityOfPage: canonical,
+        datePublished: guideDate(g), dateModified: guideDate(g), mainEntityOfPage: canonical,
         author: { '@id': ORG_ID(config) }, publisher: { '@id': ORG_ID(config) }, isPartOf: { '@id': abs(config, '/#website') },
         ...(og.image ? { image: og.image } : {}),
       },
