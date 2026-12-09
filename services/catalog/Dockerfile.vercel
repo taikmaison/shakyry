@@ -11,9 +11,10 @@ ARG CONTENT_URL=https://drive.google.com/file/d/1Js2Zs2Ze5pIz0umZ_Pe8AoLPBJ3Cnq9
 # 3-й — content/previews/364, 386, 389 (.jpg/.webp): превью, переснятые после замены цифр «70» в fixes/templates.json
 # 4-й — content/previews: 65 превью, переснятые после замены шрифтов без файлов (fixes/fonts.css) — было Arial
 # 5-й — content/media/cc/dda8eedcfaa03e.webp: фото клиентки для заказного шаблона 4361 (фото клиентов в git не кладём)
+#        и content/music-5.json + mp3 «Нияра Советқызы — Құсни Қорлан»
 ARG CONTENT_EXTRA_URL="https://drive.google.com/file/d/1MaXUnifPZg8tD77bS4uc3BVbsW4vwkpD/view?usp=sharing https://drive.google.com/file/d/1ntlEUNuHK9c6ASnoms-iUQLG8UkFX9_0/view https://drive.google.com/file/d/1k6GPWAwdeZ2bYqEwpqnqtDCrK_OAOSBc/view https://drive.google.com/file/d/1gwGkzUaTj9tY2Fa-u9s6rEu08gHgj_IA/view https://drive.google.com/file/d/1fpnboSWT2CaMLicWE-o24HqCuUFux2IF/view"
 # версия доп. архивов: менять после загрузки новой версии в Drive (ссылка та же) — иначе сборка может взять старый слой из кэша
-ARG CONTENT_EXTRA_REV=2026-12-09-template-4361
+ARG CONTENT_EXTRA_REV=2026-12-09-4361-kusni-korlan
 RUN echo "музыка: $CONTENT_EXTRA_REV" && node tools/fetch-content.js && node tools/fetch-content.js --extra
 COPY . .
 ENV HOST=0.0.0.0 PORT=3000
