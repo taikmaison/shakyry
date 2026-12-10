@@ -94,8 +94,21 @@ function patch(tpl, list = fixes[tpl.id] || []) {
   return tpl;
 }
 function resizeBlock(tpl, f) {
-  const b = (tpl.blocks || [])[f.block], h = Number(f.height);
+  const b = (tpl.blocks || [])[f.block];
   const old = b && parseFloat((b.style || {}).height);
+  // { block, insert: px, at: px } — вставить пустую полосу: всё, что ниже at (по центру компонента), опускается
+  // на insert px, блок становится выше; то, что выше, остаётся на месте
+  if (f.insert != null) {
+    const d = Number(f.insert), at = Number(f.at);
+    if (!old || !(d > 0) || !(at >= 0)) return console.warn(`[catalog] полоса в шаблон #${tpl.id} не вставлена: ${JSON.stringify(f)}`);
+    for (const c of b.components || []) {
+      const y = c.position.y * old / 100;
+      c.position.y = +((y > at ? y + d : y) / (old + d) * 100).toFixed(4);
+    }
+    b.style.height = (old + d) + 'px';
+    return;
+  }
+  const h = Number(f.height);
   if (!old || !(h > 0)) return console.warn(`[catalog] высота блока шаблона #${tpl.id} не изменена: ${JSON.stringify(f)}`);
   for (const c of b.components || []) c.position.y = +(c.position.y * old / h).toFixed(4);
   b.style.height = h + 'px';
