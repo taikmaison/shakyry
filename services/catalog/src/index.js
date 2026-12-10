@@ -7,7 +7,8 @@ const { env, json, send, notFound, readJson, sendFile, inside, HttpError, create
 const T = require('./templates');
 
 const CONTENT = path.resolve(env('CONTENT_DIR', path.join(__dirname, '..', 'content')));
-let catalog = [];
+// all — все шаблоны (архив + свои), catalog — те, что видны в каталоге (главная, посадочные, sitemap)
+let all = [], catalog = [];
 const cache = new Map();
 // цена шаблона: PRICE — для всех (в тенге), content/prices.json { "<id>": цена } — исключения
 const PRICE = Number(env('PRICE', 3500)), CURRENCY = env('CURRENCY', 'KZT');
@@ -31,11 +32,16 @@ const OWN = path.join(__dirname, '..', 'own');
 
 function load() {
   const f = path.join(CONTENT, 'templates.json');
-  catalog = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : [];
+  const archive = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : [];
   const of = path.join(OWN, 'catalog.json');
   const ownCards = fs.existsSync(of) ? JSON.parse(fs.readFileSync(of, 'utf8')) : [];
-  const known = new Set(catalog.map(t => t.id));
-  catalog = catalog.concat(ownCards.filter(t => !known.has(t.id)));   // свои — в конце каталога
+  const known = new Set(archive.map(t => t.id));
+  all = archive.concat(ownCards.filter(t => !known.has(t.id)));   // свои — в конце каталога
+  // Шаблоны архива (content/templates.json) в каталоге скрыты: показываем только свои (own/).
+  // По номеру архивные открываются как раньше — на них живут уже опубликованные приглашения и черновики клиентов.
+  // Вернуть их в каталог: SHOW_ARCHIVE=1
+  const ownIds = new Set(ownCards.map(t => t.id));
+  catalog = env('SHOW_ARCHIVE', '') === '1' ? all : all.filter(t => ownIds.has(t.id));
   const pf = path.join(CONTENT, 'prices.json');
   prices = fs.existsSync(pf) ? JSON.parse(fs.readFileSync(pf, 'utf8')) : {};
   const ff = path.join(FIXES, 'templates.json');
@@ -49,7 +55,7 @@ function load() {
   cache.clear();
   lights.clear();
   music = null;
-  console.log(`[catalog] шаблонов: ${catalog.length}`);
+  console.log(`[catalog] шаблонов: ${all.length}, в каталоге: ${catalog.length}`);
 }
 function template(id) {
   id = Number(id);
@@ -173,7 +179,8 @@ function mp3Title(file) {
 function musicLibrary() {
   if (music) return music;
   const set = new Set();
-  for (const t of catalog) { const tpl = template(t.id); if (tpl) T.templateMusic(tpl).forEach(u => set.add(u)); }
+  // по всем шаблонам, а не только видимым: номера «Әуен N» и музыка в уже созданных приглашениях не меняются
+  for (const t of all) { const tpl = template(t.id); if (tpl) T.templateMusic(tpl).forEach(u => set.add(u)); }
   const own = extraMusic.filter(t => t && MUSIC_URL.test(t.url) && fs.existsSync(path.join(CONTENT, t.url)))
     .map(t => ({ url: t.url, title: String(t.title || '').trim() || mp3Title(path.join(CONTENT, t.url)) || 'Әуен' }));
   const ownUrls = new Set(own.map(t => t.url));

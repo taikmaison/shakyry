@@ -41,7 +41,8 @@ async function login(c, email) {
     address: 'Bonasera, ул. Айтеке би, 75', map_link: 'https://2gis.kz/atyrau/firm/70000001063109371', invite_text: 'Приглашаю тебя на ужин.' };
   const draft = await owner.post('/api/invitations', fields);
   ok(draft.status === 200 || draft.status === 201, `черновик без даты сохраняется (${draft.status})`);
-  const other = (await owner.req('/api/templates')).body.find(t => !t.own);
+  // в каталоге только свои шаблоны (архив скрыт) — берём любой, кроме свидания
+  const other = (await owner.req('/api/templates')).body.find(t => t.id !== TID);
   const noDate = await owner.post('/api/invitations', { ...fields, template_id: other.id });
   ok(noDate.status === 400 && /дату/i.test(noDate.body.error || ''), `обычный шаблон #${other.id} без даты — «${noDate.body.error}»`);
   const id = draft.body.id;

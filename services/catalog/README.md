@@ -6,7 +6,7 @@
 ## API
 | Метод | Путь | Что делает |
 |---|---|---|
-| GET | `/api/templates` | каталог: `[{id, category, lang, popularity, preview, price, currency}]` |
+| GET | `/api/templates` | каталог: `[{id, category, lang, popularity, preview, price, currency}]` — только свои шаблоны (`own/`) |
 | GET | `/api/templates/:id` | поля шаблона (`tokens`), пример данных (`sample`), музыка, превью, цена |
 | POST | `/api/templates/:id/render` | `{fields}` → данные страницы приглашения; `{sample:true}` — с примером; `{raw:true}` — как есть; `{animations:'url'}` — тяжёлые анимации lottie ссылками `/media/anim/…` |
 | GET | `/media/anim/<id>-<хеш>.json` | анимация lottie из шаблона (кеш на год) |
@@ -15,7 +15,13 @@
 | POST | `/_internal/reload` | перечитать `content/` (шлюз снаружи не пускает) |
 
 ## Окружение
-`PORT`, `HOST`, `CONTENT_DIR` (по умолчанию `./content`), `PRICE` (цена шаблона, по умолчанию 3500), `CURRENCY` (по умолчанию `KZT`).
+`PORT`, `HOST`, `CONTENT_DIR` (по умолчанию `./content`), `PRICE` (цена шаблона, по умолчанию 3500), `CURRENCY` (по умолчанию `KZT`),
+`SHOW_ARCHIVE=1` — снова показывать шаблоны архива в каталоге.
+
+С 2026-12-10 шаблоны архива (`content/templates.json`, скачаны с shaqyru24) в каталоге скрыты: главная, посадочные страницы,
+sitemap и IndexNow берут список из `/api/templates`, поэтому там только свои. По номеру архивные шаблоны работают как раньше
+(`/api/templates/:id`, `/render`, `/t/<id>`) — на них живут опубликованные приглашения и черновики клиентов. Музыка из них
+остаётся в `/api/music`.
 Своя цена для отдельных шаблонов — `content/prices.json`: `{ "296": 5000, "301": 0 }`; перечитывается вместе с шаблонами.
 
 ## Исправления шаблонов и шрифтов (`fixes/`, в git)
